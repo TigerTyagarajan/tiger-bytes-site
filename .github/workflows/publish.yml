@@ -1,0 +1,37 @@
+name: Publish (tiger-bytes)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tiger-bytes-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Show payload
+        run: |
+          ls -la publish/
+          cat publish/spec.json
+      - name: Dry-run the patch (full pipeline, writes nothing)
+        run: python3 tools/publish.py --spec publish/spec.json --dry-run
+      - name: Apply the patch
+        run: python3 tools/publish.py --spec publish/spec.json --apply
+      - name: Commit once (patch + new files + remove shim and payload)
+        run: |
+          git config user.name "tiger-bytes-publish"
+          git config user.email "publish@tigertyagarajan.com"
+          git add -A
+          git rm -q --cached .github/workflows/publish.yml || true
+          rm -f .github/workflows/publish.yml
+          rm -rf publish/
+          git add -A
+          git commit -m "Publish via hardened publish.py (see publish spec history)"
+          git push
